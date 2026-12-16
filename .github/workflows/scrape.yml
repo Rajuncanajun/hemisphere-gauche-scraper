@@ -1,0 +1,45 @@
+name: Scrape & Publish Hemisphere Gauche Shows
+
+on:
+  schedule:
+    - cron: '0 15 * * *'  # Runs daily at 10:00 AM Montreal time (EST)
+  workflow_dispatch:      # Lets you trigger a run manually with a button click
+
+permissions:
+  contents: write
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies & Playwright browser
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+
+      - name: Run scraper & publish to WordPress
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          WP_SITE_URL: ${{ secrets.WP_SITE_URL }}
+          WP_USERNAME: ${{ secrets.WP_USERNAME }}
+          WP_APP_PASSWORD: ${{ secrets.WP_APP_PASSWORD }}
+          WP_VENUE_ID: ${{ secrets.WP_VENUE_ID }}
+        run: python hg_aggregator.py
+
+      - name: Commit backup CSV to repository
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add output/the_events_calendar_import.csv
+          git commit -m "Update backup events CSV" || exit 0
+          git push
