@@ -36,10 +36,14 @@ jobs:
           WP_VENUE_ID: ${{ secrets.WP_VENUE_ID }}
         run: python hg_aggregator.py
 
-      - name: Commit backup CSV to repository
+           - name: Commit backup CSV to repository
         run: |
-          git config --local user.email "action@github.com"
-          git config --local user.name "GitHub Action"
-          git add output/the_events_calendar_import.csv
-          git commit -m "Update backup events CSV" || exit 0
-          git push
+          if [ -f "output/the_events_calendar_import.csv" ]; then
+            git config --local user.email "action@github.com"
+            git config --local user.name "GitHub Action"
+            git add output/the_events_calendar_import.csv
+            git commit -m "Update backup events CSV" || exit 0
+            git push
+          else
+            echo "No CSV generated yet."
+          fi
