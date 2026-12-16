@@ -35,13 +35,14 @@ WP_USERNAME = os.environ.get("WP_USERNAME")
 WP_APP_PASSWORD = os.environ.get("WP_APP_PASSWORD")
 WP_VENUE_ID = os.environ.get("WP_VENUE_ID")
 
-# --- DATA SCHEMA (MODELED ON MUSICATEIGHT) ---
+
 class Artist(BaseModel):
     name: str
     role: str = Field(description="Headliner, Support, Open Mic Host, or DJ")
     genres: List[str]
     origin_city: Optional[str] = Field(description="e.g., Montreal, QC")
     is_cover_band: bool = False
+
 
 class Show(BaseModel):
     event_title: str = Field(description="Clean event title, e.g., 'Band A + Band B'")
@@ -56,10 +57,11 @@ class Show(BaseModel):
     sources_found: List[str]
     artists: List[Artist]
 
+
 class VenueSchedule(BaseModel):
     shows: List[Show]
 
-# --- POP-UP & MODAL ELIMINATOR ---
+
 def dismiss_popups(page: Page):
     try:
         page.keyboard.press("Escape")
@@ -96,7 +98,7 @@ def dismiss_popups(page: Page):
         }
     """)
 
-# --- STEP 1: SCRAPE WEB PAGES & JSON-LD ---
+
 def scrape_web_sources(urls: List[str]) -> str:
     collected = []
     with sync_playwright() as p:
@@ -126,7 +128,7 @@ def scrape_web_sources(urls: List[str]) -> str:
         browser.close()
     return "\n\n".join(collected)
 
-# --- STEP 2: SCRAPE INSTAGRAM CAPTIONS + FLYER IMAGES ---
+
 def scrape_instagram(handle: str) -> tuple[str, list]:
     if not APIFY_TOKEN:
         return "", []
@@ -149,7 +151,7 @@ def scrape_instagram(handle: str) -> tuple[str, list]:
         print(f"Instagram error: {e}")
         return "", []
 
-# --- STEP 3: DEDUPLICATE & ENRICH VIA GEMINI ---
+
 def aggregate_shows() -> VenueSchedule:
     web_text = scrape_web_sources(SOURCE_URLS)
     ig_text, ig_flyers = scrape_instagram(INSTAGRAM_HANDLE)
@@ -184,13 +186,14 @@ def aggregate_shows() -> VenueSchedule:
     )
     return VenueSchedule.model_validate_json(response.text)
 
-# --- HELPERS FOR WORDPRESS FORMATTING ---
+
 def calculate_end_time(start_time_str: str, duration_hours: int = 3) -> str:
     try:
         t = datetime.strptime(start_time_str, "%H:%M")
         return (t + timedelta(hours=duration_hours)).strftime("%H:%M")
     except ValueError:
         return "23:00"
+
 
 def build_description_html(show: Show) -> str:
     lineup_html = "".join(
@@ -206,6 +209,7 @@ def build_description_html(show: Show) -> str:
         f"<ul>{lineup_html}</ul>"
         f"<p><small>Sources: {', '.join(show.sources_found)}</small></p>"
     )
+
 
 def event_exists_in_wp(title: str, start_date: str, auth: tuple) -> bool:
     search_url = f"{WP_SITE_URL}/wp-json/tribe/events/v1/events"
@@ -225,7 +229,7 @@ def event_exists_in_wp(title: str, start_date: str, auth: tuple) -> bool:
         print(f"Deduplication lookup warning: {e}")
     return False
 
-# --- STEP 4A: PUSH DIRECTLY TO "THE EVENTS CALENDAR" REST API ---
+
 def push_to_the_events_calendar(schedule: VenueSchedule):
     if not (WP_USERNAME and WP_APP_PASSWORD):
         print("WP_USERNAME or WP_APP_PASSWORD not set — skipping direct WordPress REST API push.")
@@ -246,8 +250,17 @@ def push_to_the_events_calendar(schedule: VenueSchedule):
         payload = {
             "title": show.event_title,
             "description": build_description_html(show),
-            "status": "draft",  # Change to "publish" once verified
+            "status": "draft",
             "start_date": f"{show.date} {start_time}:00",
             "end_date": f"{show.date} {end_time}:00",
             "timezone": "America/Toronto",
             "cost": show.ticket_cost_numeric or "",
+            "currency_symbol": "$",
+            "currency_position": "suffix",
+            "website": show.ticket_url or "https://hemispheregauche.com",
+            "show_map": True,
+            "show_map_link": True,
+            "categories": [{"name": g} for g in genres] if genres else [{"name": "Live Music"}],
+            "tags": [{"name": a.name} for a in show.artists],
+        }
+
