@@ -35,7 +35,6 @@ WP_USERNAME = os.environ.get("WP_USERNAME")
 WP_APP_PASSWORD = os.environ.get("WP_APP_PASSWORD")
 WP_VENUE_ID = os.environ.get("WP_VENUE_ID")
 
-
 # --- DATA SCHEMA (MODELED ON MUSICATEIGHT) ---
 class Artist(BaseModel):
     name: str
@@ -43,7 +42,6 @@ class Artist(BaseModel):
     genres: List[str]
     origin_city: Optional[str] = Field(description="e.g., Montreal, QC")
     is_cover_band: bool = False
-
 
 class Show(BaseModel):
     event_title: str = Field(description="Clean event title, e.g., 'Band A + Band B'")
@@ -58,10 +56,8 @@ class Show(BaseModel):
     sources_found: List[str]
     artists: List[Artist]
 
-
 class VenueSchedule(BaseModel):
     shows: List[Show]
-
 
 # --- POP-UP & MODAL ELIMINATOR ---
 def dismiss_popups(page: Page):
@@ -100,7 +96,6 @@ def dismiss_popups(page: Page):
         }
     """)
 
-
 # --- STEP 1: SCRAPE WEB PAGES & JSON-LD ---
 def scrape_web_sources(urls: List[str]) -> str:
     collected = []
@@ -131,7 +126,6 @@ def scrape_web_sources(urls: List[str]) -> str:
         browser.close()
     return "\n\n".join(collected)
 
-
 # --- STEP 2: SCRAPE INSTAGRAM CAPTIONS + FLYER IMAGES ---
 def scrape_instagram(handle: str) -> tuple[str, list]:
     if not APIFY_TOKEN:
@@ -154,7 +148,6 @@ def scrape_instagram(handle: str) -> tuple[str, list]:
     except Exception as e:
         print(f"Instagram error: {e}")
         return "", []
-
 
 # --- STEP 3: DEDUPLICATE & ENRICH VIA GEMINI ---
 def aggregate_shows() -> VenueSchedule:
@@ -191,7 +184,6 @@ def aggregate_shows() -> VenueSchedule:
     )
     return VenueSchedule.model_validate_json(response.text)
 
-
 # --- HELPERS FOR WORDPRESS FORMATTING ---
 def calculate_end_time(start_time_str: str, duration_hours: int = 3) -> str:
     try:
@@ -199,7 +191,6 @@ def calculate_end_time(start_time_str: str, duration_hours: int = 3) -> str:
         return (t + timedelta(hours=duration_hours)).strftime("%H:%M")
     except ValueError:
         return "23:00"
-
 
 def build_description_html(show: Show) -> str:
     lineup_html = "".join(
@@ -215,7 +206,6 @@ def build_description_html(show: Show) -> str:
         f"<ul>{lineup_html}</ul>"
         f"<p><small>Sources: {', '.join(show.sources_found)}</small></p>"
     )
-
 
 def event_exists_in_wp(title: str, start_date: str, auth: tuple) -> bool:
     search_url = f"{WP_SITE_URL}/wp-json/tribe/events/v1/events"
@@ -234,7 +224,6 @@ def event_exists_in_wp(title: str, start_date: str, auth: tuple) -> bool:
     except Exception as e:
         print(f"Deduplication lookup warning: {e}")
     return False
-
 
 # --- STEP 4A: PUSH DIRECTLY TO "THE EVENTS CALENDAR" REST API ---
 def push_to_the_events_calendar(schedule: VenueSchedule):
