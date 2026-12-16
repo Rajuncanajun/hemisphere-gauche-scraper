@@ -1,1 +1,6 @@
-playwright, beautifulsoup4, google-genai, pydantic, requests
+playwright
+beautifulsoup4
+google-genai
+pydantic
+requests
+
